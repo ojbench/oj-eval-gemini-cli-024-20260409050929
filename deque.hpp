@@ -22,7 +22,12 @@ private:
         for (size_t i = 0; i < new_map_size; ++i) new_map[i] = nullptr;
         
         if (sz == 0) {
-            if (map) delete[] map;
+            if (map) {
+                for (size_t i = 0; i < map_size; ++i) {
+                    if (map[i]) delete[] reinterpret_cast<char*>(map[i]);
+                }
+                delete[] map;
+            }
             map = new_map;
             map_size = new_map_size;
             start_idx = (new_map_size * BLOCK_SIZE) / 2;
@@ -36,6 +41,12 @@ private:
         
         for (size_t i = 0; i < num_active_blocks; ++i) {
             new_map[new_start_block + i] = map[start_block + i];
+        }
+        
+        for (size_t i = 0; i < map_size; ++i) {
+            if (map[i] && (i < start_block || i > end_block)) {
+                delete[] reinterpret_cast<char*>(map[i]);
+            }
         }
         
         size_t new_start_idx = new_start_block * BLOCK_SIZE + (start_idx % BLOCK_SIZE);
@@ -317,15 +328,13 @@ public:
                 size_t v_idx = start_idx + i;
                 map[v_idx / BLOCK_SIZE][v_idx % BLOCK_SIZE].~T();
             }
-            size_t start_block = start_idx / BLOCK_SIZE;
-            size_t end_block = (start_idx + sz - 1) / BLOCK_SIZE;
-            for (size_t i = start_block; i <= end_block; ++i) {
-                if (map[i]) {
-                    delete[] reinterpret_cast<char*>(map[i]);
-                    map[i] = nullptr;
-                }
-            }
             sz = 0;
+        }
+        for (size_t i = 0; i < map_size; ++i) {
+            if (map[i]) {
+                delete[] reinterpret_cast<char*>(map[i]);
+                map[i] = nullptr;
+            }
         }
         if (map_size > 0) {
             start_idx = (map_size * BLOCK_SIZE) / 2;
@@ -426,9 +435,11 @@ public:
         size_t p_idx = v_idx % BLOCK_SIZE;
         map[b_idx][p_idx].~T();
         sz--;
-        if (p_idx == 0) {
-            delete[] reinterpret_cast<char*>(map[b_idx]);
-            map[b_idx] = nullptr;
+        if (p_idx == 0 || sz == 0) {
+            if (map[b_idx]) {
+                delete[] reinterpret_cast<char*>(map[b_idx]);
+                map[b_idx] = nullptr;
+            }
         }
     }
     
@@ -439,9 +450,11 @@ public:
         map[b_idx][p_idx].~T();
         sz--;
         start_idx++;
-        if (p_idx == BLOCK_SIZE - 1) {
-            delete[] reinterpret_cast<char*>(map[b_idx]);
-            map[b_idx] = nullptr;
+        if (p_idx == BLOCK_SIZE - 1 || sz == 0) {
+            if (map[b_idx]) {
+                delete[] reinterpret_cast<char*>(map[b_idx]);
+                map[b_idx] = nullptr;
+            }
         }
     }
 };
